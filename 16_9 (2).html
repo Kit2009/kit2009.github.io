@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Screening Room</title>
+    <style>
+        /* Reset & Base */
+        *, *::before, *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        :root {
+            --bg-stage: #000000;
+            --bg-bar: #0a0a0a;
+            --border-hairline: #222222;
+            --text-primary: #f5f5f5;
+            --text-muted: #737373;
+            --text-hover: #d4d4d4;
+            --bar-height: 52px;
+            --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+        }
+
+        html, body {
+            width: 100vw;
+            height: 100dvh;
+            overflow: hidden;
+            background-color: var(--bg-stage);
+            color: var(--text-primary);
+            font-family: var(--font-sans);
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* Full-Viewport Vertical Layout */
+        .app {
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Top Section: Maximized 16:9 Player Stage */
+        .stage {
+            flex: 1;
+            min-height: 0;
+            width: 100%;
+            background-color: var(--bg-stage);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            container-type: size;
+        }
+
+        .player-frame {
+            aspect-ratio: 16 / 9;
+            width: min(100cqw, calc(100cqh * 16 / 9));
+            max-width: 100%;
+            max-height: 100%;
+            background-color: #000000;
+            position: relative;
+        }
+
+        video {
+            display: block;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            background-color: #000000;
+            outline: none;
+        }
+
+        /* Bottom Control Bar */
+        .control-bar {
+            height: var(--bar-height);
+            flex-shrink: 0;
+            width: 100%;
+            background-color: var(--bg-bar);
+            border-top: 1px solid var(--border-hairline);
+            display: flex;
+            align-items: stretch;
+            justify-content: space-between;
+            padding: 0 12px;
+            user-select: none;
+        }
+
+        .bar-group {
+            display: flex;
+            align-items: stretch;
+            gap: 4px;
+        }
+
+        /* Track Switcher Buttons */
+        .track-btn {
+            position: relative;
+            appearance: none;
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            font-family: var(--font-sans);
+            font-size: 13px;
+            font-weight: 500;
+            letter-spacing: 0.01em;
+            padding: 0 14px;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+            transition: color 150ms ease, background-color 150ms ease;
+        }
+
+        .track-btn:hover {
+            color: var(--text-hover);
+            background-color: rgba(255, 255, 255, 0.03);
+        }
+
+        .track-btn.is-active {
+            color: var(--text-primary);
+        }
+
+        .track-btn.is-active::before {
+            content: "";
+            position: absolute;
+            top: -1px;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background-color: var(--text-primary);
+        }
+
+        .track-num {
+            font-family: var(--font-mono);
+            font-size: 11px;
+            opacity: 0.65;
+        }
+
+        .track-btn.is-active .track-num {
+            opacity: 1;
+        }
+
+        /* Right-Side Actions */
+        .actions-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .action-btn {
+            appearance: none;
+            background: transparent;
+            border: 1px solid var(--border-hairline);
+            border-radius: 2px;
+            color: var(--text-hover);
+            font-family: var(--font-sans);
+            font-size: 12px;
+            font-weight: 500;
+            letter-spacing: 0.02em;
+            height: 32px;
+            padding: 0 12px;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            text-decoration: none;
+            cursor: pointer;
+            transition: color 150ms ease, border-color 150ms ease, background-color 150ms ease;
+        }
+
+        .action-btn:hover {
+            color: var(--text-primary);
+            border-color: #404040;
+            background-color: #141414;
+        }
+
+        .action-btn:focus-visible,
+        .track-btn:focus-visible {
+            outline: 1px solid var(--text-primary);
+            outline-offset: -2px;
+        }
+
+        .action-btn svg {
+            width: 14px;
+            height: 14px;
+            flex-shrink: 0;
+        }
+
+        /* Mobile Adjustments */
+        @media (max-width: 540px) {
+            .control-bar {
+                padding: 0 8px;
+            }
+
+            .track-btn {
+                padding: 0 10px;
+                font-size: 12px;
+                gap: 6px;
+            }
+
+            .action-btn {
+                padding: 0 9px;
+                font-size: 12px;
+            }
+
+            .fs-label {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="app" id="app">
+        <!-- Maximized 16:9 Video Stage -->
+        <main class="stage" id="stage">
+            <div class="player-frame">
+                <video
+                    id="player"
+                    controls
+                    playsinline
+                    preload="metadata"
+                ></video>
+            </div>
+        </main>
+
+        <!-- Slim Bottom Control Bar -->
+        <footer class="control-bar" aria-label="Player controls">
+            <!-- Left: 2-Clip Switcher -->
+            <div class="bar-group" id="track-list" role="tablist" aria-label="Video tracks"></div>
+
+            <!-- Right: Fullscreen Toggle & Game Link -->
+            <div class="actions-group">
+                <button
+                    type="button"
+                    class="action-btn"
+                    id="fs-btn"
+                    aria-label="Toggle fullscreen"
+                    title="Fullscreen (F)"
+                >
+                    <svg id="fs-icon-enter" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square">
+                        <path d="M2.5 6V2.5H6M10 2.5H13.5V6M13.5 10V13.5H10M6 13.5H2.5V10" />
+                    </svg>
+                    <svg id="fs-icon-exit" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" style="display: none;">
+                        <path d="M6 2.5V6H2.5M13.5 6H10V2.5M10 13.5V10H13.5M2.5 10H6V13.5" />
+                    </svg>
+                    <span class="fs-label" id="fs-label">Fullscreen</span>
+                </button>
+
+                <a href="game.html" class="action-btn">
+                    <span>Game</span>
+                    <span aria-hidden="true">&#8599;</span>
+                </a>
+            </div>
+        </footer>
+    </div>
+
+    <script>
+        /**
+         * Video playlist configuration.
+         * To use local files, replace `src` with relative paths such as:
+         *   src: './video1.mp4'
+         *   src: './video2.mp4'
+         */
+        const VIDEOS = [
+            {
+                num: '01',
+                label: 'Clip 1',
+                src: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4'
+            },
+            {
+                num: '02',
+                label: 'Clip 2',
+                src: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4'
+            }
+        ];
+
+        const appEl = document.getElementById('app');
+        const player = document.getElementById('player');
+        const trackList = document.getElementById('track-list');
+        const fsBtn = document.getElementById('fs-btn');
+        const fsLabel = document.getElementById('fs-label');
+        const fsIconEnter = document.getElementById('fs-icon-enter');
+        const fsIconExit = document.getElementById('fs-icon-exit');
+
+        let activeIndex = 0;
+
+        /**
+         * Render track buttons in the bottom bar.
+         */
+        function renderTracks() {
+            trackList.innerHTML = '';
+            VIDEOS.forEach((video, index) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'track-btn' + (index === activeIndex ? ' is-active' : '');
+                btn.setAttribute('role', 'tab');
+                btn.setAttribute('aria-selected', String(index === activeIndex));
+                btn.innerHTML = `<span class="track-num">${video.num}</span><span>${video.label}</span>`;
+                btn.addEventListener('click', () => loadTrack(index, true));
+                trackList.appendChild(btn);
+            });
+        }
+
+        /**
+         * Load a video by index and optionally start playback.
+         */
+        function loadTrack(index, autoPlay = false) {
+            const track = VIDEOS[index];
+            if (!track) return;
+
+            activeIndex = index;
+            player.src = track.src;
+            player.load();
+
+            // Update active tab UI
+            const buttons = trackList.querySelectorAll('.track-btn');
+            buttons.forEach((btn, i) => {
+                const isActive = i === activeIndex;
+                btn.classList.toggle('is-active', isActive);
+                btn.setAttribute('aria-selected', String(isActive));
+            });
+
+            if (autoPlay) {
+                const playPromise = player.play();
+                if (playPromise !== undefined) {
+                    playPromise.catch(() => {
+                        // Ignore autoplay restriction errors; user can press play manually.
+                    });
+                }
+            }
+        }
+
+        /**
+         * Toggle browser fullscreen mode for the application container.
+         */
+        function toggleFullscreen() {
+            const doc = document;
+            const isFs = doc.fullscreenElement || doc.webkitFullscreenElement;
+
+            if (!isFs) {
+                const requestFs =
+                    appEl.requestFullscreen ||
+                    appEl.webkitRequestFullscreen ||
+                    player.webkitEnterFullscreen;
+
+                if (requestFs) {
+                    Promise.resolve(requestFs.call(appEl)).catch(() => {});
+                }
+            } else {
+                const exitFs = doc.exitFullscreen || doc.webkitExitFullscreen;
+                if (exitFs) {
+                    Promise.resolve(exitFs.call(doc)).catch(() => {});
+                }
+            }
+        }
+
+        /**
+         * Sync fullscreen button label and icon with document state.
+         */
+        function syncFullscreenUI() {
+            const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+            fsLabel.textContent = isFs ? 'Exit' : 'Fullscreen';
+            fsIconEnter.style.display = isFs ? 'none' : 'block';
+            fsIconExit.style.display = isFs ? 'block' : 'none';
+            fsBtn.setAttribute('aria-label', isFs ? 'Exit fullscreen' : 'Toggle fullscreen');
+        }
+
+        // Event Listeners
+        fsBtn.addEventListener('click', toggleFullscreen);
+        document.addEventListener('fullscreenchange', syncFullscreenUI);
+        document.addEventListener('webkitfullscreenchange', syncFullscreenUI);
+
+        // Keyboard shortcut: 'F' to toggle fullscreen
+        document.addEventListener('keydown', (e) => {
+            if (e.key.toLowerCase() === 'f' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+                const tag = document.activeElement?.tagName;
+                if (tag !== 'INPUT' && tag !== 'TEXTAREA') {
+                    e.preventDefault();
+                    toggleFullscreen();
+                }
+            }
+        });
+
+        // Initialize on load
+        renderTracks();
+        loadTrack(0, false);
+    </script>
+</body>
+</html>
