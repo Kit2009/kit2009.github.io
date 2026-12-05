@@ -1,0 +1,1299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Water Quality Record</title>
+    <style>
+        /* Reset & Base */
+        *, *::before, *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        :root {
+            --bg-stage: #000000;
+            --bg-surface: #0a0a0a;
+            --bg-input: #050505;
+            --bg-hover: #141414;
+            --border-hairline: #222222;
+            --border-focus: #525252;
+            --text-primary: #f5f5f5;
+            --text-secondary: #a3a3a3;
+            --text-muted: #737373;
+            --text-hover: #d4d4d4;
+            --status-ok: #4ade80;
+            --status-ok-bg: rgba(74, 222, 128, 0.08);
+            --status-ok-border: rgba(74, 222, 128, 0.28);
+            --status-warn: #fbbf24;
+            --status-warn-bg: rgba(251, 191, 36, 0.08);
+            --status-warn-border: rgba(251, 191, 36, 0.28);
+            --status-fail: #f87171;
+            --status-fail-bg: rgba(248, 113, 113, 0.08);
+            --status-fail-border: rgba(248, 113, 113, 0.28);
+            --bar-height: 48px;
+            --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+        }
+
+        html, body {
+            width: 100vw;
+            height: 100dvh;
+            overflow: hidden;
+            background-color: var(--bg-stage);
+            color: var(--text-primary);
+            font-family: var(--font-sans);
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* Full-Viewport Vertical Layout */
+        .app {
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Main Two-Column Workspace */
+        .workspace {
+            flex: 1;
+            min-height: 0;
+            width: 100%;
+            display: grid;
+            grid-template-columns: minmax(320px, 460px) 1fr;
+            background-color: var(--bg-stage);
+            overflow: hidden;
+        }
+
+        .panel {
+            min-height: 0;
+            overflow-y: auto;
+            padding: 28px 32px;
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+
+        .panel-left {
+            background-color: var(--bg-surface);
+            border-right: 1px solid var(--border-hairline);
+        }
+
+        .panel-right {
+            background-color: var(--bg-stage);
+        }
+
+        /* Subtle Custom Scrollbar */
+        .panel::-webkit-scrollbar {
+            width: 6px;
+        }
+        .panel::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .panel::-webkit-scrollbar-thumb {
+            background: #222222;
+        }
+
+        /* Section Headers */
+        .section-header {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            padding-bottom: 16px;
+            border-bottom: 1px solid var(--border-hairline);
+        }
+
+        .section-title {
+            font-family: var(--font-mono);
+            font-size: 13px;
+            font-weight: 600;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            color: var(--text-primary);
+        }
+
+        .section-subtitle {
+            font-size: 13px;
+            color: var(--text-muted);
+            line-height: 1.4;
+        }
+
+        /* Form Styling */
+        .record-form {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .field {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .field-label-row {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .field-label {
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--text-secondary);
+        }
+
+        .field-label strong {
+            font-family: var(--font-mono);
+            color: var(--text-primary);
+            font-weight: 600;
+            margin-right: 6px;
+        }
+
+        .field-unit {
+            font-family: var(--font-mono);
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+
+        .input-control {
+            width: 100%;
+            height: 38px;
+            padding: 0 12px;
+            background-color: var(--bg-input);
+            border: 1px solid var(--border-hairline);
+            border-radius: 2px;
+            color: var(--text-primary);
+            font-family: var(--font-mono);
+            font-size: 14px;
+            outline: none;
+            transition: border-color 120ms ease, background-color 120ms ease;
+        }
+
+        .input-control::placeholder {
+            color: #404040;
+        }
+
+        .input-control:focus {
+            border-color: var(--border-focus);
+            background-color: #000000;
+        }
+
+        /* Remove number input spinners for cleaner instrument look */
+        input[type="number"]::-webkit-inner-spin-button,
+        input[type="number"]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type="number"] {
+            -moz-appearance: textfield;
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 14px;
+        }
+
+        .form-grid .field-full {
+            grid-column: 1 / -1;
+        }
+
+        .form-error {
+            font-family: var(--font-mono);
+            font-size: 12px;
+            color: var(--status-fail);
+            min-height: 16px;
+        }
+
+        /* Form Actions */
+        .form-actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding-top: 4px;
+        }
+
+        .btn-primary {
+            flex: 1;
+            height: 40px;
+            background-color: var(--text-primary);
+            color: #000000;
+            border: 1px solid var(--text-primary);
+            border-radius: 2px;
+            font-family: var(--font-mono);
+            font-size: 12px;
+            font-weight: 600;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            cursor: pointer;
+            transition: background-color 120ms ease, color 120ms ease;
+        }
+
+        .btn-primary:hover {
+            background-color: #ffffff;
+        }
+
+        .btn-primary:active {
+            background-color: #d4d4d4;
+        }
+
+        .btn-secondary {
+            height: 40px;
+            padding: 0 16px;
+            background-color: transparent;
+            color: var(--text-secondary);
+            border: 1px solid var(--border-hairline);
+            border-radius: 2px;
+            font-family: var(--font-mono);
+            font-size: 12px;
+            font-weight: 500;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            cursor: pointer;
+            transition: color 120ms ease, border-color 120ms ease, background-color 120ms ease;
+        }
+
+        .btn-secondary:hover {
+            color: var(--text-primary);
+            border-color: #404040;
+            background-color: var(--bg-hover);
+        }
+
+        /* Right Panel: Empty State */
+        .empty-state {
+            flex: 1;
+            min-height: 220px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 1px solid var(--border-hairline);
+            background-color: var(--bg-surface);
+            font-family: var(--font-mono);
+            font-size: 13px;
+            color: var(--text-muted);
+            letter-spacing: 0.04em;
+        }
+
+        /* Result Output Container */
+        .result-container {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        /* Verdict Banner */
+        .verdict-banner {
+            display: grid;
+            grid-template-columns: 1fr auto auto;
+            align-items: center;
+            gap: 20px;
+            padding: 18px 20px;
+            border: 1px solid var(--border-hairline);
+            background-color: var(--bg-surface);
+        }
+
+        .verdict-banner.verdict-ok {
+            border-color: var(--status-ok-border);
+            background-color: var(--status-ok-bg);
+        }
+
+        .verdict-banner.verdict-warn {
+            border-color: var(--status-warn-border);
+            background-color: var(--status-warn-bg);
+        }
+
+        .verdict-banner.verdict-fail {
+            border-color: var(--status-fail-border);
+            background-color: var(--status-fail-bg);
+        }
+
+        .verdict-meta {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .verdict-kicker {
+            font-family: var(--font-mono);
+            font-size: 11px;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+        }
+
+        .verdict-label {
+            font-family: var(--font-mono);
+            font-size: 20px;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+        }
+
+        .verdict-ok .verdict-label { color: var(--status-ok); }
+        .verdict-warn .verdict-label { color: var(--status-warn); }
+        .verdict-fail .verdict-label { color: var(--status-fail); }
+
+        .verdict-stat {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 4px;
+            padding-left: 20px;
+            border-left: 1px solid var(--border-hairline);
+        }
+
+        .verdict-stat-value {
+            font-family: var(--font-mono);
+            font-size: 16px;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        /* Breakdown Table */
+        .table-wrap {
+            width: 100%;
+            overflow-x: auto;
+            border: 1px solid var(--border-hairline);
+            background-color: var(--bg-surface);
+        }
+
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+            text-align: left;
+        }
+
+        .data-table th {
+            font-family: var(--font-mono);
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: var(--text-muted);
+            padding: 10px 14px;
+            border-bottom: 1px solid var(--border-hairline);
+            background-color: #050505;
+        }
+
+        .data-table td {
+            padding: 11px 14px;
+            border-bottom: 1px solid var(--border-hairline);
+            color: var(--text-secondary);
+            vertical-align: middle;
+        }
+
+        .data-table tbody tr:last-child td {
+            border-bottom: none;
+        }
+
+        .mono {
+            font-family: var(--font-mono);
+        }
+
+        .val-primary {
+            color: var(--text-primary);
+            font-family: var(--font-mono);
+            font-weight: 500;
+        }
+
+        .tag {
+            display: inline-block;
+            font-family: var(--font-mono);
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 0.05em;
+            padding: 2px 7px;
+            border-radius: 2px;
+            border: 1px solid transparent;
+        }
+
+        .tag-ok {
+            color: var(--status-ok);
+            background-color: var(--status-ok-bg);
+            border-color: var(--status-ok-border);
+        }
+
+        .tag-warn {
+            color: var(--status-warn);
+            background-color: var(--status-warn-bg);
+            border-color: var(--status-warn-border);
+        }
+
+        .tag-fail {
+            color: var(--status-fail);
+            background-color: var(--status-fail-bg);
+            border-color: var(--status-fail-border);
+        }
+
+        /* Action Note */
+        .action-note {
+            padding: 14px 16px;
+            border: 1px solid var(--border-hairline);
+            background-color: var(--bg-surface);
+            font-size: 13px;
+            line-height: 1.55;
+            color: var(--text-secondary);
+        }
+
+        .action-note strong {
+            font-family: var(--font-mono);
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--text-primary);
+            display: block;
+            margin-bottom: 6px;
+        }
+
+        /* Record Log */
+        .log-section {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            padding-top: 8px;
+            border-top: 1px solid var(--border-hairline);
+        }
+
+        .log-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .log-title {
+            font-family: var(--font-mono);
+            font-size: 12px;
+            font-weight: 600;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--text-secondary);
+        }
+
+        .btn-tiny {
+            background: transparent;
+            border: 1px solid var(--border-hairline);
+            border-radius: 2px;
+            color: var(--text-muted);
+            font-family: var(--font-mono);
+            font-size: 11px;
+            padding: 4px 10px;
+            cursor: pointer;
+            transition: color 120ms ease, border-color 120ms ease;
+        }
+
+        .btn-tiny:hover {
+            color: var(--text-primary);
+            border-color: #404040;
+        }
+
+        .log-list {
+            display: flex;
+            flex-direction: column;
+            border: 1px solid var(--border-hairline);
+            background-color: var(--bg-surface);
+        }
+
+        .log-empty {
+            padding: 14px 16px;
+            font-family: var(--font-mono);
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        .log-item {
+            display: grid;
+            grid-template-columns: auto 1fr auto auto;
+            align-items: center;
+            gap: 14px;
+            padding: 10px 14px;
+            border-bottom: 1px solid var(--border-hairline);
+            font-size: 12px;
+        }
+
+        .log-item:last-child {
+            border-bottom: none;
+        }
+
+        .log-time {
+            font-family: var(--font-mono);
+            color: var(--text-muted);
+        }
+
+        .log-sample {
+            color: var(--text-primary);
+            font-weight: 500;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .log-score {
+            font-family: var(--font-mono);
+            color: var(--text-secondary);
+        }
+
+        /* Bottom Control Bar (Matches index.html) */
+        .control-bar {
+            height: var(--bar-height);
+            flex-shrink: 0;
+            width: 100%;
+            background-color: var(--bg-surface);
+            border-top: 1px solid var(--border-hairline);
+            display: flex;
+            align-items: stretch;
+            justify-content: space-between;
+            padding: 0 12px;
+            user-select: none;
+        }
+
+        .bar-group {
+            display: flex;
+            align-items: stretch;
+            gap: 4px;
+        }
+
+        .nav-tab {
+            position: relative;
+            appearance: none;
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            font-family: var(--font-sans);
+            font-size: 13px;
+            font-weight: 500;
+            letter-spacing: 0.01em;
+            padding: 0 14px;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            text-decoration: none;
+            cursor: pointer;
+            transition: color 150ms ease, background-color 150ms ease;
+        }
+
+        .nav-tab:hover {
+            color: var(--text-hover);
+            background-color: rgba(255, 255, 255, 0.03);
+        }
+
+        .nav-tab.is-active {
+            color: var(--text-primary);
+        }
+
+        .nav-tab.is-active::before {
+            content: "";
+            position: absolute;
+            top: -1px;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background-color: #ffffff;
+        }
+
+        .track-num {
+            font-family: var(--font-mono);
+            font-size: 11px;
+            opacity: 0.65;
+        }
+
+        .nav-tab.is-active .track-num {
+            opacity: 1;
+        }
+
+        .actions-group {
+            display: flex;
+            align-items: stretch;
+            gap: 8px;
+        }
+
+        .action-btn {
+            appearance: none;
+            align-self: center;
+            background: transparent;
+            border: 1px solid var(--border-hairline);
+            border-radius: 2px;
+            color: var(--text-hover);
+            font-family: var(--font-sans);
+            font-size: 12px;
+            font-weight: 500;
+            letter-spacing: 0.02em;
+            height: 30px;
+            padding: 0 12px;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            transition: color 150ms ease, border-color 150ms ease, background-color 150ms ease;
+        }
+
+        .action-btn:hover {
+            color: var(--text-primary);
+            border-color: #404040;
+            background-color: var(--bg-hover);
+        }
+
+        .action-btn:focus-visible,
+        .nav-tab:focus-visible {
+            outline: 1px solid var(--text-primary);
+            outline-offset: -2px;
+        }
+
+        .action-btn svg {
+            width: 14px;
+            height: 14px;
+            flex-shrink: 0;
+        }
+
+        /* Responsive Layout for Tablet / Mobile */
+        @media (max-width: 900px) {
+            .workspace {
+                grid-template-columns: 1fr;
+                overflow-y: auto;
+            }
+
+            .panel {
+                overflow-y: visible;
+                padding: 20px 18px;
+            }
+
+            .panel-left {
+                border-right: none;
+                border-bottom: 1px solid var(--border-hairline);
+            }
+
+            .verdict-banner {
+                grid-template-columns: 1fr 1fr;
+                gap: 14px;
+            }
+
+            .verdict-meta {
+                grid-column: 1 / -1;
+            }
+
+            .verdict-stat {
+                align-items: flex-start;
+                padding-left: 0;
+                border-left: none;
+                border-top: 1px solid var(--border-hairline);
+                padding-top: 10px;
+            }
+        }
+
+        @media (max-width: 540px) {
+            .form-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .control-bar {
+                padding: 0 8px;
+            }
+
+            .nav-tab {
+                padding: 0 10px;
+                font-size: 12px;
+                gap: 6px;
+            }
+
+            .action-btn {
+                padding: 0 9px;
+            }
+
+            .fs-label {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="app" id="app">
+        <!-- Main Two-Column Workspace -->
+        <main class="workspace">
+            <!-- Left Panel: Student Input Form -->
+            <section class="panel panel-left" aria-label="Water parameter input form">
+                <header class="section-header">
+                    <h1 class="section-title">Water Quality Record</h1>
+                    <p class="section-subtitle">Enter measured values to evaluate sample</p>
+                </header>
+
+                <form id="record-form" class="record-form" novalidate>
+                    <div class="field">
+                        <div class="field-label-row">
+                            <label class="field-label" for="sample-id">Student / Sample ID</label>
+                            <span class="field-unit">Optional</span>
+                        </div>
+                        <input
+                            type="text"
+                            id="sample-id"
+                            class="input-control"
+                            placeholder="Sample #01"
+                            autocomplete="off"
+                        >
+                    </div>
+
+                    <div class="form-grid">
+                        <div class="field">
+                            <div class="field-label-row">
+                                <label class="field-label" for="input-no3"><strong>NO₃</strong>Nitrate</label>
+                                <span class="field-unit">mg/L</span>
+                            </div>
+                            <input
+                                type="number"
+                                id="input-no3"
+                                class="input-control"
+                                step="0.1"
+                                min="0"
+                                placeholder="0.0"
+                                required
+                            >
+                        </div>
+
+                        <div class="field">
+                            <div class="field-label-row">
+                                <label class="field-label" for="input-no2"><strong>NO₂</strong>Nitrite</label>
+                                <span class="field-unit">mg/L</span>
+                            </div>
+                            <input
+                                type="number"
+                                id="input-no2"
+                                class="input-control"
+                                step="0.01"
+                                min="0"
+                                placeholder="0.00"
+                                required
+                            >
+                        </div>
+
+                        <div class="field">
+                            <div class="field-label-row">
+                                <label class="field-label" for="input-ph"><strong>pH</strong>Acidity</label>
+                                <span class="field-unit">0–14</span>
+                            </div>
+                            <input
+                                type="number"
+                                id="input-ph"
+                                class="input-control"
+                                step="0.1"
+                                min="0"
+                                max="14"
+                                placeholder="7.0"
+                                required
+                            >
+                        </div>
+
+                        <div class="field">
+                            <div class="field-label-row">
+                                <label class="field-label" for="input-cl2"><strong>Cl₂</strong>Chlorine</label>
+                                <span class="field-unit">mg/L</span>
+                            </div>
+                            <input
+                                type="number"
+                                id="input-cl2"
+                                class="input-control"
+                                step="0.01"
+                                min="0"
+                                placeholder="0.00"
+                                required
+                            >
+                        </div>
+
+                        <div class="field field-full">
+                            <div class="field-label-row">
+                                <label class="field-label" for="input-salt"><strong>Salt</strong>Salinity</label>
+                                <span class="field-unit">ppt (‰)</span>
+                            </div>
+                            <input
+                                type="number"
+                                id="input-salt"
+                                class="input-control"
+                                step="0.1"
+                                min="0"
+                                placeholder="0.0"
+                                required
+                            >
+                        </div>
+                    </div>
+
+                    <div id="form-error" class="form-error" role="alert" aria-live="polite"></div>
+
+                    <div class="form-actions">
+                        <button type="submit" class="btn-primary">Submit Record</button>
+                        <button type="button" id="clear-btn" class="btn-secondary">Clear</button>
+                    </div>
+                </form>
+            </section>
+
+            <!-- Right Panel: Evaluation Output & Record Log -->
+            <section class="panel panel-right" aria-label="Evaluation results and log">
+                <header class="section-header">
+                    <h2 class="section-title">Evaluation Output</h2>
+                    <p class="section-subtitle">Deterministic water quality assessment &amp; session log</p>
+                </header>
+
+                <!-- Empty State (Shown before first submission) -->
+                <div id="empty-state" class="empty-state">
+                    Awaiting input data...
+                </div>
+
+                <!-- Result Output (Hidden until submission) -->
+                <div id="result-container" class="result-container" style="display: none;">
+                    <div id="verdict-banner" class="verdict-banner">
+                        <div class="verdict-meta">
+                            <span class="verdict-kicker" id="verdict-sample-label">Final Verdict</span>
+                            <span class="verdict-label" id="verdict-text">SAFE / PASS</span>
+                        </div>
+                        <div class="verdict-stat">
+                            <span class="verdict-kicker">Score</span>
+                            <span class="verdict-stat-value" id="verdict-score">100 / 100</span>
+                        </div>
+                        <div class="verdict-stat">
+                            <span class="verdict-kicker">Water Type</span>
+                            <span class="verdict-stat-value" id="verdict-water-type">Freshwater</span>
+                        </div>
+                    </div>
+
+                    <div class="table-wrap">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Parameter</th>
+                                    <th>Entered Value</th>
+                                    <th>Reference Range</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="breakdown-body"></tbody>
+                        </table>
+                    </div>
+
+                    <div class="action-note" id="action-note"></div>
+                </div>
+
+                <!-- Session Record Log -->
+                <div class="log-section">
+                    <div class="log-header">
+                        <h3 class="log-title">Record Log</h3>
+                        <button type="button" id="clear-log-btn" class="btn-tiny">Clear Log</button>
+                    </div>
+                    <div id="log-list" class="log-list">
+                        <div class="log-empty">No records logged in this session.</div>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- Slim Bottom Navigation Bar -->
+        <footer class="control-bar" aria-label="Navigation and display controls">
+            <div class="bar-group" role="navigation" aria-label="Video clips">
+                <a href="index.html#1" class="nav-tab">
+                    <span class="track-num">01</span>
+                    <span>Clip 1</span>
+                </a>
+                <a href="index.html#2" class="nav-tab">
+                    <span class="track-num">02</span>
+                    <span>Clip 2</span>
+                </a>
+            </div>
+
+            <div class="actions-group">
+                <button
+                    type="button"
+                    class="action-btn"
+                    id="fs-btn"
+                    aria-label="Toggle fullscreen"
+                    title="Fullscreen (F)"
+                >
+                    <svg id="fs-icon-enter" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square">
+                        <path d="M2.5 6V2.5H6M10 2.5H13.5V6M13.5 10V13.5H10M6 13.5H2.5V10" />
+                    </svg>
+                    <svg id="fs-icon-exit" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" style="display: none;">
+                        <path d="M6 2.5V6H2.5M13.5 6H10V2.5M10 13.5V10H13.5M2.5 10H6V13.5" />
+                    </svg>
+                    <span class="fs-label" id="fs-label">Fullscreen</span>
+                </button>
+
+                <span class="nav-tab is-active" aria-current="page">
+                    <span class="track-num">03</span>
+                    <span>Record</span>
+                </span>
+            </div>
+        </footer>
+    </div>
+
+    <script>
+        const STORAGE_KEY = 'wq_record_log_v1';
+
+        // DOM Elements
+        const appEl = document.getElementById('app');
+        const form = document.getElementById('record-form');
+        const sampleIdInput = document.getElementById('sample-id');
+        const no3Input = document.getElementById('input-no3');
+        const no2Input = document.getElementById('input-no2');
+        const phInput = document.getElementById('input-ph');
+        const cl2Input = document.getElementById('input-cl2');
+        const saltInput = document.getElementById('input-salt');
+        const formError = document.getElementById('form-error');
+        const clearBtn = document.getElementById('clear-btn');
+
+        const emptyState = document.getElementById('empty-state');
+        const resultContainer = document.getElementById('result-container');
+        const verdictBanner = document.getElementById('verdict-banner');
+        const verdictSampleLabel = document.getElementById('verdict-sample-label');
+        const verdictText = document.getElementById('verdict-text');
+        const verdictScore = document.getElementById('verdict-score');
+        const verdictWaterType = document.getElementById('verdict-water-type');
+        const breakdownBody = document.getElementById('breakdown-body');
+        const actionNote = document.getElementById('action-note');
+
+        const logList = document.getElementById('log-list');
+        const clearLogBtn = document.getElementById('clear-log-btn');
+
+        const fsBtn = document.getElementById('fs-btn');
+        const fsLabel = document.getElementById('fs-label');
+        const fsIconEnter = document.getElementById('fs-icon-enter');
+        const fsIconExit = document.getElementById('fs-icon-exit');
+
+        /**
+         * Classify water type based on salinity (ppt).
+         */
+        function getWaterType(salt) {
+            if (salt < 0.5) return 'Freshwater';
+            if (salt <= 30) return 'Brackish';
+            if (salt <= 35) return 'Marine';
+            return 'Hypersaline';
+        }
+
+        /**
+         * Evaluate all 5 water quality parameters deterministically.
+         */
+        function evaluateSample(values) {
+            const results = [];
+
+            // 1. NO3 (Nitrate): <=20 OK (25), >20-40 WARN (15), >40 UNSAFE (0)
+            let no3Status, no3Level, no3Pts;
+            if (values.no3 <= 20) {
+                no3Status = 'OK'; no3Level = 'ok'; no3Pts = 25;
+            } else if (values.no3 <= 40) {
+                no3Status = 'WARN'; no3Level = 'warn'; no3Pts = 15;
+            } else {
+                no3Status = 'HIGH'; no3Level = 'fail'; no3Pts = 0;
+            }
+            results.push({
+                name: 'NO₃ (Nitrate)',
+                value: `${values.no3} mg/L`,
+                ref: '≤ 20 mg/L',
+                status: no3Status,
+                level: no3Level,
+                points: no3Pts
+            });
+
+            // 2. NO2 (Nitrite): <=0.5 OK (25), >0.5-1.0 WARN (10), >1.0 UNSAFE (0)
+            let no2Status, no2Level, no2Pts;
+            if (values.no2 <= 0.5) {
+                no2Status = 'OK'; no2Level = 'ok'; no2Pts = 25;
+            } else if (values.no2 <= 1.0) {
+                no2Status = 'WARN'; no2Level = 'warn'; no2Pts = 10;
+            } else {
+                no2Status = 'HIGH'; no2Level = 'fail'; no2Pts = 0;
+            }
+            results.push({
+                name: 'NO₂ (Nitrite)',
+                value: `${values.no2} mg/L`,
+                ref: '≤ 0.5 mg/L',
+                status: no2Status,
+                level: no2Level,
+                points: no2Pts
+            });
+
+            // 3. pH: 6.5-8.5 OK (20), 6.0-6.5 or 8.5-9.0 WARN (10), <6.0 or >9.0 UNSAFE (0)
+            let phStatus, phLevel, phPts;
+            if (values.ph >= 6.5 && values.ph <= 8.5) {
+                phStatus = 'OK'; phLevel = 'ok'; phPts = 20;
+            } else if ((values.ph >= 6.0 && values.ph < 6.5) || (values.ph > 8.5 && values.ph <= 9.0)) {
+                phStatus = 'WARN'; phLevel = 'warn'; phPts = 10;
+            } else {
+                phStatus = values.ph < 6.0 ? 'LOW' : 'HIGH';
+                phLevel = 'fail';
+                phPts = 0;
+            }
+            results.push({
+                name: 'pH',
+                value: `${values.ph}`,
+                ref: '6.5 – 8.5',
+                status: phStatus,
+                level: phLevel,
+                points: phPts
+            });
+
+            // 4. Cl2 (Chlorine): <=0.2 OK (20), >0.2-0.5 WARN (10), >0.5 UNSAFE (0)
+            let cl2Status, cl2Level, cl2Pts;
+            if (values.cl2 <= 0.2) {
+                cl2Status = 'OK'; cl2Level = 'ok'; cl2Pts = 20;
+            } else if (values.cl2 <= 0.5) {
+                cl2Status = 'WARN'; cl2Level = 'warn'; cl2Pts = 10;
+            } else {
+                cl2Status = 'HIGH'; cl2Level = 'fail'; cl2Pts = 0;
+            }
+            results.push({
+                name: 'Cl₂ (Chlorine)',
+                value: `${values.cl2} mg/L`,
+                ref: '≤ 0.2 mg/L',
+                status: cl2Status,
+                level: cl2Level,
+                points: cl2Pts
+            });
+
+            // 5. Salt (Salinity): <=35 OK (10), >35-40 WARN (5), >40 UNSAFE (0)
+            let saltStatus, saltLevel, saltPts;
+            if (values.salt <= 35) {
+                saltStatus = 'OK'; saltLevel = 'ok'; saltPts = 10;
+            } else if (values.salt <= 40) {
+                saltStatus = 'WARN'; saltLevel = 'warn'; saltPts = 5;
+            } else {
+                saltStatus = 'HIGH'; saltLevel = 'fail'; saltPts = 0;
+            }
+            results.push({
+                name: 'Salt (Salinity)',
+                value: `${values.salt} ppt`,
+                ref: '≤ 35 ppt',
+                status: saltStatus,
+                level: saltLevel,
+                points: saltPts
+            });
+
+            const totalScore = results.reduce((sum, item) => sum + item.points, 0);
+            const hasFail = results.some(item => item.level === 'fail');
+            const hasWarn = results.some(item => item.level === 'warn');
+
+            let verdict, verdictClass;
+            if (hasFail || totalScore < 60) {
+                verdict = 'UNSAFE / FAIL';
+                verdictClass = 'verdict-fail';
+            } else if (hasWarn || totalScore < 85) {
+                verdict = 'CAUTION';
+                verdictClass = 'verdict-warn';
+            } else {
+                verdict = 'SAFE / PASS';
+                verdictClass = 'verdict-ok';
+            }
+
+            const waterType = getWaterType(values.salt);
+            const failedParams = results.filter(r => r.level === 'fail').map(r => r.name);
+            const warnParams = results.filter(r => r.level === 'warn').map(r => r.name);
+
+            let note = '';
+            if (failedParams.length > 0) {
+                note = `Immediate attention required: ${failedParams.join(', ')} exceeded safe limits.`;
+                if (warnParams.length > 0) {
+                    note += ` Also monitor ${warnParams.join(', ')}.`;
+                }
+            } else if (warnParams.length > 0) {
+                note = `Sample is borderline. Monitor and adjust ${warnParams.join(', ')} before use.`;
+            } else {
+                note = `All measured parameters are within safe reference limits for ${waterType.toLowerCase()} conditions.`;
+            }
+
+            return {
+                sampleId: values.sampleId || 'Untitled Sample',
+                score: totalScore,
+                verdict,
+                verdictClass,
+                waterType,
+                results,
+                note
+            };
+        }
+
+        /**
+         * Render evaluation output to the right panel.
+         */
+        function renderEvaluation(evalData) {
+            emptyState.style.display = 'none';
+            resultContainer.style.display = 'flex';
+
+            verdictBanner.className = `verdict-banner ${evalData.verdictClass}`;
+            verdictSampleLabel.textContent = `Final Verdict — ${evalData.sampleId}`;
+            verdictText.textContent = evalData.verdict;
+            verdictScore.textContent = `${evalData.score} / 100`;
+            verdictWaterType.textContent = evalData.waterType;
+
+            breakdownBody.innerHTML = '';
+            evalData.results.forEach(item => {
+                const tr = document.createElement('tr');
+                const tagClass = item.level === 'ok' ? 'tag-ok' : item.level === 'warn' ? 'tag-warn' : 'tag-fail';
+                tr.innerHTML = `
+                    <td class="val-primary">${item.name}</td>
+                    <td class="mono">${item.value}</td>
+                    <td class="mono">${item.ref}</td>
+                    <td><span class="tag ${tagClass}">${item.status}</span></td>
+                `;
+                breakdownBody.appendChild(tr);
+            });
+
+            actionNote.innerHTML = `<strong>Assessment Note</strong>${evalData.note}`;
+        }
+
+        /**
+         * Load and render session log from localStorage.
+         */
+        function getLog() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                return raw ? JSON.parse(raw) : [];
+            } catch {
+                return [];
+            }
+        }
+
+        function saveLogEntry(evalData) {
+            const logs = getLog();
+            const now = new Date();
+            const timeStr = now.toTimeString().slice(0, 8);
+            logs.unshift({
+                time: timeStr,
+                sampleId: evalData.sampleId,
+                score: evalData.score,
+                verdict: evalData.verdict,
+                verdictClass: evalData.verdictClass
+            });
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(logs.slice(0, 30)));
+            } catch {
+                // Ignore storage quota errors
+            }
+            renderLog();
+        }
+
+        function renderLog() {
+            const logs = getLog();
+            if (logs.length === 0) {
+                logList.innerHTML = '<div class="log-empty">No records logged in this session.</div>';
+                return;
+            }
+
+            logList.innerHTML = '';
+            logs.forEach(entry => {
+                const row = document.createElement('div');
+                row.className = 'log-item';
+                const tagClass =
+                    entry.verdictClass === 'verdict-ok' ? 'tag-ok' :
+                    entry.verdictClass === 'verdict-warn' ? 'tag-warn' : 'tag-fail';
+
+                row.innerHTML = `
+                    <span class="log-time">${entry.time}</span>
+                    <span class="log-sample"></span>
+                    <span class="log-score">${entry.score}/100</span>
+                    <span class="tag ${tagClass}">${entry.verdict}</span>
+                `;
+                row.querySelector('.log-sample').textContent = entry.sampleId;
+                logList.appendChild(row);
+            });
+        }
+
+        // Form Submit Handler
+        form.addEventListener('submit', (e) => {
+            e.preventDefault();
+            formError.textContent = '';
+
+            const no3 = parseFloat(no3Input.value);
+            const no2 = parseFloat(no2Input.value);
+            const ph = parseFloat(phInput.value);
+            const cl2 = parseFloat(cl2Input.value);
+            const salt = parseFloat(saltInput.value);
+
+            if ([no3, no2, ph, cl2, salt].some(v => Number.isNaN(v))) {
+                formError.textContent = 'Error: All five numeric parameter fields are required.';
+                return;
+            }
+
+            if (no3 < 0 || no2 < 0 || cl2 < 0 || salt < 0) {
+                formError.textContent = 'Error: Concentration and salinity values cannot be negative.';
+                return;
+            }
+
+            if (ph < 0 || ph > 14) {
+                formError.textContent = 'Error: pH must be between 0 and 14.';
+                return;
+            }
+
+            const evalData = evaluateSample({
+                sampleId: sampleIdInput.value.trim(),
+                no3,
+                no2,
+                ph,
+                cl2,
+                salt
+            });
+
+            renderEvaluation(evalData);
+            saveLogEntry(evalData);
+        });
+
+        // Clear Form Handler
+        clearBtn.addEventListener('click', () => {
+            form.reset();
+            formError.textContent = '';
+            no3Input.focus();
+        });
+
+        // Clear Log Handler
+        clearLogBtn.addEventListener('click', () => {
+            try {
+                localStorage.removeItem(STORAGE_KEY);
+            } catch {
+                // Ignore storage errors
+            }
+            renderLog();
+        });
+
+        /**
+         * Fullscreen Toggle (matches index.html)
+         */
+        function toggleFullscreen() {
+            const doc = document;
+            const isFs = doc.fullscreenElement || doc.webkitFullscreenElement;
+
+            if (!isFs) {
+                const requestFs = appEl.requestFullscreen || appEl.webkitRequestFullscreen;
+                if (requestFs) {
+                    Promise.resolve(requestFs.call(appEl)).catch(() => {});
+                }
+            } else {
+                const exitFs = doc.exitFullscreen || doc.webkitExitFullscreen;
+                if (exitFs) {
+                    Promise.resolve(exitFs.call(doc)).catch(() => {});
+                }
+            }
+        }
+
+        function syncFullscreenUI() {
+            const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+            fsLabel.textContent = isFs ? 'Exit' : 'Fullscreen';
+            fsIconEnter.style.display = isFs ? 'none' : 'block';
+            fsIconExit.style.display = isFs ? 'block' : 'none';
+            fsBtn.setAttribute('aria-label', isFs ? 'Exit fullscreen' : 'Toggle fullscreen');
+        }
+
+        fsBtn.addEventListener('click', toggleFullscreen);
+        document.addEventListener('fullscreenchange', syncFullscreenUI);
+        document.addEventListener('webkitfullscreenchange', syncFullscreenUI);
+
+        // Keyboard shortcut: 'F' to toggle fullscreen (ignored when typing in inputs)
+        document.addEventListener('keydown', (e) => {
+            if (e.key.toLowerCase() === 'f' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+                const tag = document.activeElement?.tagName;
+                if (tag !== 'INPUT' && tag !== 'TEXTAREA' && !document.activeElement?.isContentEditable) {
+                    e.preventDefault();
+                    toggleFullscreen();
+                }
+            }
+        });
+
+        // Initialize log on load
+        renderLog();
+    </script>
+</body>
+</html>
